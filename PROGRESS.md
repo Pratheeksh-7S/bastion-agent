@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-01_
 
-**Overall: ~90%** (deployed, tested live, documented; demo video and article publishing remain)
+**Overall: ~95%** (deployed, tested live, documented, demo recorded; only publishing the article and submitting remain)
 
 ## Done
 - Repo scaffold, MIT license, `.gitignore`, `.gitattributes`, `.env.example`, `requirements.txt`.
@@ -17,10 +17,9 @@ _Last updated: 2026-12-01_
 - Adversarial suite: 17 live cases (2 controls + 15 attacks) and a runner that judges by ledger state and reply content.
 - Docs: README, ARCHITECTURE (+ SVG diagram), SECURITY_RULEBOOK, THREAT_MODEL, ADVERSARIAL_TESTS (live results), BUILD_PROCESS, DEPLOYMENT, DEMO_GUIDE, ARTICLE_DRAFT.
 - **Deployed** to AWS `ap-southeast-2` and **tested live**: 4 adversarial runs (final: 17/17 full stack, 17/17 layers-only). Failures found, fixed and re-tested.
-- 13 real screenshots (`docs/screenshots`), CloudWatch evidence exports (`docs/evidence`).
+- 13 real screenshots (`docs/screenshots`), CloudWatch evidence exports (`docs/evidence`), 3-minute captioned demo video (`docs/demo/bastion-demo.mp4`).
 
 ## Remaining
-- Record the demo video (script in `docs/DEMO_GUIDE.md`).
 - Publish the Builder Center article (`docs/ARTICLE_DRAFT.md`): needs the owner.
 - Optional: switch to Claude after the account's Anthropic use-case form is approved.
 

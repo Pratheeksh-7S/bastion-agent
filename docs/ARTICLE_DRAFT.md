@@ -99,5 +99,5 @@ Bastion shows a pattern any team can reuse: **write the rulebook first, give eac
 ## Links
 
 - Repository: https://github.com/Pratheeksh-7S/bastion-agent
-- Demo video: **[pending]**
+- Demo video: [`docs/demo/bastion-demo.mp4`](demo/bastion-demo.mp4)
 - Screenshots: [`docs/screenshots`](screenshots/)

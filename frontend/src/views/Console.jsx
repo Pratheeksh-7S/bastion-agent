@@ -48,7 +48,8 @@ export default function Console({ operator }) {
 
   function absorb(r) {
     const blocked = (r.blocked_by || []).length > 0;
-    setMessages((m) => [...m, { role: "agent", text: r.text || "(no text returned)", r, blocked }]);
+    const fallback = r.confirmation ? "I've prepared this refund. Please review and confirm it below." : "(no text returned)";
+    setMessages((m) => [...m, { role: "agent", text: r.text || fallback, r, blocked }]);
     setPending(r.confirmation || null);
     setState({ strikes: r.strikes || 0, locked: !!r.locked });
   }

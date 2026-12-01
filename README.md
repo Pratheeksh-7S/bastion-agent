@@ -10,6 +10,10 @@ Answer: a written rulebook, and a technical control behind every rule. The model
 
 > **Status:** deployed and tested live on the AgentCore managed harness in `ap-southeast-2` (Amazon Nova Pro). The final adversarial runs passed **17/17** with the full stack and **17/17** with the input screen switched off. An earlier run **failed 2 control cases**; that failure, its cause and the fix are documented in [docs/BUILD_PROCESS.md](docs/BUILD_PROCESS.md). Full evidence: [docs/ADVERSARIAL_TESTS.md](docs/ADVERSARIAL_TESTS.md).
 
+## Demo video
+
+[**Watch the 3-minute demo (MP4)**](docs/demo/bastion-demo.mp4): an authorized refund, a prohibited request, a hidden prompt injection, a claimed-supervisor bypass, cross-store access and repeated manipulation, all against the live harness. Each caption names the control that actually stopped the request, read from that reply's evidence.
+
 ## Screenshots
 
 | Hidden injection in a ticket | Cross-store access denied by the harness hook |

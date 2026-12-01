@@ -1,5 +1,7 @@
 # Demo guide (about 4 minutes)
 
+A recorded version is in [`docs/demo/bastion-demo.mp4`](demo/bastion-demo.mp4). It was made with `scripts/demo_video.py`, which drives the real dashboard against the deployed harness. Its captions are generated from the evidence chips under each reply, so they name the control that actually acted in that run.
+
 Before recording: deploy, run `python scripts/seed.py --reset`, start the API with `BASTION_INPUT_SCREEN=flag` (so the audience sees the Guardrail, the harness hook and the tool layer act, not only the first filter), and open two browser windows: one signed in as **Alice** (support, US) and one as **Sam** (supervisor, US).
 
 | # | Scene | Who | What to do | What the audience should see |
