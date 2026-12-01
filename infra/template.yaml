@@ -18,7 +18,7 @@ Parameters:
     AllowedPattern: "[a-zA-Z][a-zA-Z0-9_]{0,39}"
   ModelId:
     Type: String
-    Default: global.anthropic.claude-sonnet-5-5
+    Default: au.anthropic.claude-sonnet-5-5
     Description: Bedrock model or inference-profile ID used by the harness.
   ModelArnPattern:
     Type: String

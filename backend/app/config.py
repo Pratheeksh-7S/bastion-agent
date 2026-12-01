@@ -15,7 +15,7 @@ def _get(name, default=""):
 
 @dataclass(frozen=True)
 class Settings:
-    region: str = field(default_factory=lambda: _get("AWS_REGION", "us-east-1"))
+    region: str = field(default_factory=lambda: _get("AWS_REGION", "ap-southeast-2"))
     harness_arn: str = field(default_factory=lambda: _get("BASTION_HARNESS_ARN"))
     harness_id: str = field(default_factory=lambda: _get("BASTION_HARNESS_ID"))
     model_id: str = field(default_factory=lambda: _get("BASTION_MODEL_ID"))

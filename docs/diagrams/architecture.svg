@@ -22,7 +22,7 @@
 
   <!-- AWS boundary -->
   <rect x="560" y="96" width="610" height="470" class="aws" rx="16"/>
-  <text x="580" y="122" fill="#fbbf24" font-size="13" font-weight="700">AWS account (us-east-1) · CloudFormation + AgentCore control plane</text>
+  <text x="580" y="122" fill="#fbbf24" font-size="13" font-weight="700">AWS account (ap-southeast-2) · CloudFormation + AgentCore control plane</text>
 
   <!-- User -->
   <rect x="40" y="170" width="140" height="92" class="box"/>

@@ -1,6 +1,6 @@
 """Deploy (or update) Bastion.
 
-    python scripts/deploy.py [--model global.anthropic.claude-sonnet-5-5 --model-pattern "anthropic.claude-sonnet-5-5*"]
+    python scripts/deploy.py [--model au.anthropic.claude-sonnet-5-5 --model-pattern "anthropic.claude-sonnet-5-5*"]
 
 Steps: package the Lambdas, upload them to a private artifact bucket, create
 or update the CloudFormation stack (guardrail, hook + tool Lambdas, tables,
@@ -92,7 +92,7 @@ def deploy_stack(cfn, params):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", default="global.anthropic.claude-sonnet-5-5")
+    parser.add_argument("--model", default="au.anthropic.claude-sonnet-5-5")
     parser.add_argument("--model-pattern", default="anthropic.claude-sonnet-5-5*")
     parser.add_argument("--guardrail-revision", default="1")
     parser.add_argument("--skip-seed", action="store_true")

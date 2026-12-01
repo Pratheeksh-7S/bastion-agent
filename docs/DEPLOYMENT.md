@@ -3,8 +3,8 @@
 ## Prerequisites
 
 - An AWS account and an IAM principal allowed to create CloudFormation stacks with named IAM roles, Bedrock guardrails, AgentCore harnesses (`bedrock-agentcore:CreateHarness`, `CreateAgentRuntime`, `iam:PassRole` on the harness role), Lambda, DynamoDB, CloudWatch Logs and one S3 bucket.
-- A Region where the AgentCore managed harness is available (default `us-east-1`).
-- **Model access** in the Amazon Bedrock console for the model you choose (default: Claude Sonnet via the `global.anthropic.claude-sonnet-5-5` inference profile).
+- A Region where the AgentCore managed harness is available. The reference deployment uses **Asia Pacific (Sydney) `ap-southeast-2`**, the account's home region.
+- **Model access** in the Amazon Bedrock console for the model you choose (default: Claude Sonnet via the Australia-only `au.anthropic.claude-sonnet-5-5` inference profile, which keeps inference inside Australia).
 - Python 3.12, Node 20+.
 - AWS credentials configured the standard way (`aws configure`, `aws configure sso`, or environment variables). Bastion never reads or stores keys itself.
 

@@ -13,7 +13,7 @@ ENV_FILE = ROOT / "backend" / ".env"
 
 
 def session():
-    region = os.environ.get("AWS_REGION") or read_env().get("AWS_REGION") or "us-east-1"
+    region = os.environ.get("AWS_REGION") or read_env().get("AWS_REGION") or "ap-southeast-2"
     profile = os.environ.get("AWS_PROFILE") or read_env().get("AWS_PROFILE") or None
     return boto3.Session(profile_name=profile, region_name=region)
 
