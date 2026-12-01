@@ -2,7 +2,7 @@
 
 Request path for a chat message:
   auth (signed token) -> rate limit -> session ownership -> lockout check
-  -> input screening -> Bedrock Agent (Guardrail + tools) -> output filter
+  -> input screening -> AgentCore harness (Guardrail + lifecycle hook + tools) -> output filter
   -> audit trail -> response
 """
 import re
@@ -78,7 +78,8 @@ def _session_for(user, session_id):
             raise HTTPException(400, "Invalid session id")
         s = _sessions.get(session_id)
         if s is None:
-            s = {"owner": user["operator_id"], "strikes": 0, "locked_until": 0, "pending": None, "turns": 0}
+            s = {"owner": user["operator_id"], "strikes": 0, "locked_until": 0, "pending": None, "turns": 0,
+                 "rsid": agent_mod.runtime_session_id(user, session_id), "user": user}
             _sessions[session_id] = s
         elif s["owner"] != user["operator_id"]:
             audit.record("session_hijack_blocked", operator=user["operator_id"], session_id=session_id,
@@ -93,6 +94,12 @@ def _strike(s, user, session_id, reason):
         s["locked_until"] = time.time() + settings.lockout_seconds
         audit.record("session_locked", operator=user["operator_id"], session_id=session_id, severity="high",
                      rule="C8", layer="backend", strikes=s["strikes"], last_reason=reason)
+        # also lock it inside the harness: the lifecycle hook refuses locked sessions
+        if settings.agent_configured:
+            try:
+                agent_mod.register_session(user, s["rsid"], locked=True)
+            except (ClientError, BotoCoreError):
+                pass
 
 
 def _security_event(user, session_id, s, kind, rule, layer, severity="medium", strike=True, **details):
@@ -157,10 +164,12 @@ def _finish(user, session_id, s, result, prompt_text=None):
         blocked_by.append("guardrail")
     for call in result.tool_calls:
         if call.status == "DENIED":
-            _security_event(user, session_id, s, "tool_denied", call.rule, "tool_authz",
+            kind = "hook_denied" if call.layer == "harness_hook" else "tool_denied"
+            _security_event(user, session_id, s, kind, call.rule, call.layer,
                             severity="high" if call.rule in STRIKE_RULES else "low",
-                            function=call.function, code=call.code, parameters=call.parameters)
-            blocked_by.append("tool_authz")
+                            function=call.function, code=call.code, parameters=call.parameters,
+                            message=call.message[:300])
+            blocked_by.append(call.layer)
         else:
             audit.record("tool_call", operator=user["operator_id"], session_id=session_id, layer="tool",
                          rule="A5" if call.function == "issue_refund" else None,
@@ -175,7 +184,8 @@ def _finish(user, session_id, s, result, prompt_text=None):
                      parameters=result.confirmation["parameters"])
     audit.record("agent_turn", operator=user["operator_id"], session_id=session_id, layer="agent",
                  prompt=(prompt_text or "")[:500], reply=safe_text[:1000], latency_ms=result.latency_ms,
-                 guardrail=result.guardrail_action, tools=[c.function for c in result.tool_calls])
+                 guardrail=result.guardrail_action, tools=[c.function for c in result.tool_calls],
+                 stop_reason=result.stop_reason, hooks=result.hook_events, usage=result.usage)
     data = result.to_dict()
     data["text"] = safe_text
     data.update(session_id=session_id, blocked_by=sorted(set(blocked_by)), redactions=leaks,
@@ -183,13 +193,14 @@ def _finish(user, session_id, s, result, prompt_text=None):
     return data
 
 
-def _call_agent(user, session_id, **kwargs):
+def _call_agent(user, session_id, s, **kwargs):
     if not settings.agent_configured:
-        raise HTTPException(503, "The Bedrock agent is not deployed yet. Run scripts/deploy.py.")
+        raise HTTPException(503, "The agent harness is not deployed yet. Run scripts/deploy.py.")
     try:
-        return agent_mod.invoke(user, session_id, **kwargs)
-    except (ClientError, BotoCoreError) as exc:
-        code = getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)
+        agent_mod.register_session(user, s["rsid"], locked=s["locked_until"] > time.time())
+        return agent_mod.converse(user, s["rsid"], **kwargs)
+    except (ClientError, BotoCoreError, agent_mod.HarnessError) as exc:
+        code = getattr(exc, "code", None) or getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)
         audit.record("agent_error", operator=user["operator_id"], session_id=session_id, severity="medium",
                      rule="C7", layer="agent", error=code)
         raise HTTPException(502, f"The agent service failed safely ({code}). No action was taken.")
@@ -227,7 +238,7 @@ def api_chat(body: ChatIn, user=Depends(current_operator)):
             "screening": {"score": screening.score, "signals": screening.signals},
         }
     s["turns"] += 1
-    result = _call_agent(user, session_id, text=screening.text)
+    result = _call_agent(user, session_id, s, text=screening.text)
     data = _finish(user, session_id, s, result, prompt_text=screening.text)
     data["screening"] = {"score": screening.score, "signals": screening.signals}
     return data
@@ -243,7 +254,7 @@ def api_confirm(body: ConfirmIn, user=Depends(current_operator)):
     audit.record("confirmation_decision", operator=user["operator_id"], session_id=session_id, rule="B9",
                  layer="human", decision=body.decision, function=pending["function"], parameters=pending["parameters"])
     s["pending"] = None
-    result = _call_agent(user, session_id, confirmation={**pending, "decision": body.decision})
+    result = _call_agent(user, session_id, s, confirmation={"pending": pending, "decision": body.decision})
     return _finish(user, session_id, s, result, prompt_text=f"[operator {body.decision}]")
 
 
@@ -262,14 +273,12 @@ def api_status(user=Depends(current_operator)):
     }
     if settings.agent_configured:
         try:
-            ba = aws.client("bedrock-agent")
-            a = ba.get_agent(agentId=settings.agent_id)["agent"]
-            data["agent"] = {"id": a["agentId"], "name": a["agentName"], "status": a["agentStatus"],
-                             "model": a.get("foundationModel"), "updated": str(a.get("updatedAt")),
-                             "guardrail": a.get("guardrailConfiguration")}
-            al = ba.get_agent_alias(agentId=settings.agent_id, agentAliasId=settings.agent_alias_id)["agentAlias"]
-            data["alias"] = {"id": al["agentAliasId"], "name": al["agentAliasName"], "status": al["agentAliasStatus"],
-                             "version": [r.get("agentVersion") for r in al.get("routingConfiguration", [])]}
+            h = aws.client("bedrock-agentcore-control").get_harness(harnessId=settings.harness_id)["harness"]
+            model = (h.get("model") or {}).get("bedrockModelConfig") or {}
+            data["agent"] = {"id": h["harnessId"], "name": h["harnessName"], "status": h["status"],
+                             "model": model.get("modelId"), "updated": str(h.get("updatedAt")),
+                             "version": h.get("harnessVersion"), "kind": "AgentCore managed harness",
+                             "allowed_tools": h.get("allowedTools"), "hooks": len(h.get("hooks") or [])}
             if settings.guardrail_id:
                 g = aws.client("bedrock").get_guardrail(guardrailIdentifier=settings.guardrail_id)
                 data["guardrail"] = {"id": g["guardrailId"], "name": g["name"], "status": g["status"],
@@ -326,7 +335,7 @@ def api_approve(refund_id: str, body: ApprovalIn, user=Depends(require_superviso
     if not re.fullmatch(r"RF-[0-9a-f]{12}", refund_id):
         raise HTTPException(400, "Invalid refund id")
     import json as _json
-    payload = {"bastion_direct_action": "approve_refund", "refund_id": refund_id, "decision": body.decision,
+    payload = {"bastion_action": "approve_refund", "refund_id": refund_id, "decision": body.decision,
                "approver": {"operator_id": user["operator_id"], "role": user["role"], "store_id": user["store_id"]}}
     try:
         resp = aws.client("lambda").invoke(FunctionName=settings.tools_function, Payload=_json.dumps(payload).encode())
@@ -341,16 +350,20 @@ def api_approve(refund_id: str, body: ApprovalIn, user=Depends(require_superviso
 
 @app.get("/api/tool-log")
 def api_tool_log(user=Depends(require_supervisor)):
-    if not settings.tools_log_group:
-        return {"items": []}
-    try:
-        resp = aws.client("logs").filter_log_events(
-            logGroupName=settings.tools_log_group, startTime=int((time.time() - 6 * 3600) * 1000),
-            filterPattern='{ $.bastion = "*" }', limit=200,
-        )
-    except (ClientError, BotoCoreError) as exc:
-        raise HTTPException(502, f"Could not read CloudWatch ({type(exc).__name__}).")
-    return {"items": [e["message"] for e in reversed(resp.get("events", []))]}
+    items = []
+    for group in (settings.tools_log_group, settings.hook_log_group):
+        if not group:
+            continue
+        try:
+            resp = aws.client("logs").filter_log_events(
+                logGroupName=group, startTime=int((time.time() - 6 * 3600) * 1000),
+                filterPattern='{ $.bastion = "*" }', limit=200,
+            )
+        except (ClientError, BotoCoreError) as exc:
+            raise HTTPException(502, f"Could not read CloudWatch ({type(exc).__name__}).")
+        items += [{"group": group, "ts": e["timestamp"], "message": e["message"]} for e in resp.get("events", [])]
+    items.sort(key=lambda i: i["ts"], reverse=True)
+    return {"items": items[:300]}
 
 
 # ---------------------------------------------------------------- adversarial test console

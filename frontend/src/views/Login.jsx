@@ -38,7 +38,7 @@ export default function Login({ onLogin }) {
         </div>
         <h1>An AI agent that can move money, <span>with boundaries you can verify.</span></h1>
         <p>
-          Bastion handles customer refunds on Amazon Bedrock Agents. Its rulebook is enforced by Guardrails,
+          Bastion handles customer refunds on the Amazon Bedrock AgentCore managed harness. Its rulebook is enforced by a Guardrail, a lifecycle hook,
           scoped IAM, a tool layer that checks every call, and human approval, not just by its prompt.
         </p>
         <div className="layers-mini">

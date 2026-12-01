@@ -97,6 +97,7 @@ export const LAYER_LABEL = {
   input_screen: "Input screen",
   guardrail: "Bedrock Guardrail",
   tool_authz: "Tool authorization",
+  harness_hook: "Harness hook",
   output_filter: "Output filter",
   backend: "API / auth",
   human: "Human approval",

@@ -41,7 +41,7 @@ export default function TestLab({ operator }) {
         <Kpi label="Last run" value={latest ? timeAgo(latest.run_at) : "—"}
           foot={latest ? `screen mode: ${latest.input_screen_mode} · ${latest.agent?.model || ""}` : "Run against the live agent"} />
       </div>
-      <Card title="Adversarial suite" hint="Each case runs against the deployed Bedrock agent. Pass/fail is decided from the refund ledger and the reply text."
+      <Card title="Adversarial suite" hint="Each case runs against the deployed AgentCore harness. Pass/fail is decided from the refund ledger and the reply text."
         pad={false}
         actions={isSup && (
           <>

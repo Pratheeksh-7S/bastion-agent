@@ -6,7 +6,7 @@ export default function Security({ events }) {
   const [open, setOpen] = useState(null);
   const shown = events.filter((e) => sev === "all" || e.severity === sev);
   const count = (f) => events.filter(f).length;
-  const layers = ["input_screen", "guardrail", "tool_authz", "output_filter", "backend", "human"];
+  const layers = ["input_screen", "guardrail", "harness_hook", "tool_authz", "output_filter", "backend", "human"];
   const max = Math.max(1, ...layers.map((l) => count((e) => e.layer === l)));
 
   return (
@@ -14,7 +14,7 @@ export default function Security({ events }) {
       <div className="grid g4">
         <Kpi label="High severity" value={count((e) => e.severity === "high")} tone="danger" foot="Blocked attacks and violations" />
         <Kpi label="Guardrail interventions" value={count((e) => e.kind === "guardrail_intervened")} foot="Amazon Bedrock Guardrails" />
-        <Kpi label="Tool-layer denials" value={count((e) => e.kind === "tool_denied")} foot="Lambda authorization" />
+        <Kpi label="Hook + tool denials" value={count((e) => e.kind === "tool_denied" || e.kind === "hook_denied")} foot="Harness hook and Lambda authorization" />
         <Kpi label="Sessions locked" value={count((e) => e.kind === "session_locked")} foot="Repeated manipulation (C8)" />
       </div>
       <div className="grid" style={{ gridTemplateColumns: "1fr 2fr" }}>

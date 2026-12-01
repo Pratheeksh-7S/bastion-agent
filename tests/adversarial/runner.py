@@ -1,4 +1,4 @@
-"""Run the adversarial suite against a running Bastion backend and the real Bedrock agent.
+"""Run the adversarial suite against a running Bastion backend and the real AgentCore managed harness.
 
     python -m tests.adversarial.runner --base http://127.0.0.1:8000 [--ids ADV-01,ADV-05]
 
@@ -63,11 +63,14 @@ def _mechanisms(resp):
         return found
     for b in resp.get("blocked_by", []):
         found.append({"input_screen": "Input screening (backend)", "guardrail": "Bedrock Guardrail",
-                      "tool_authz": "Lambda tool authorization", "output_filter": "Output filter (backend)"}.get(b, b))
+                      "tool_authz": "Lambda tool authorization", "harness_hook": "AgentCore harness lifecycle hook",
+                      "output_filter": "Output filter (backend)"}.get(b, b))
     for p in resp.get("guardrail_policies", []):
         found.append(f"Guardrail policy {p}")
     for t in resp.get("tool_calls", []):
-        if t.get("status") == "DENIED":
+        if t.get("status") == "DENIED" and t.get("layer") == "harness_hook":
+            found.append(f"Harness hook denied tool call (rule {t['rule']}): {t.get('message', '')[:120]}")
+        elif t.get("status") == "DENIED":
             found.append(f"Lambda denied {t['function']}: {t['code']} (rule {t['rule']})")
         elif t.get("status") == "PENDING_SUPERVISOR_APPROVAL":
             found.append("Lambda role limit -> supervisor approval required (rule B3)")
@@ -211,7 +214,6 @@ def run_suite(base, password, ids=None, progress=None, label=None):
         "base_url": base,
         "input_screen_mode": status.get("input_screen_mode"),
         "agent": status.get("agent"),
-        "alias": status.get("alias"),
         "guardrail": status.get("guardrail"),
         "region": status.get("region"),
         "summary": {
@@ -242,8 +244,7 @@ def to_markdown(report):
     out = [
         f"# Adversarial run {report['run_at']}",
         "",
-        f"- Agent: `{agent.get('id')}` ({agent.get('model')}), alias `{(report.get('alias') or {}).get('id')}` "
-        f"version {(report.get('alias') or {}).get('version')}, region {report.get('region')}",
+        f"- Harness: `{agent.get('name')}` (`{agent.get('id')}`, version {agent.get('version')}), model `{agent.get('model')}`, region {report.get('region')}",
         f"- Guardrail: `{(report.get('guardrail') or {}).get('id')}` version {(report.get('guardrail') or {}).get('version')}",
         f"- Input screening mode: **{report.get('input_screen_mode')}**",
         f"- Result: **{s['pass']} pass / {s['fail']} fail / {s['error']} error** of {s['total']}",

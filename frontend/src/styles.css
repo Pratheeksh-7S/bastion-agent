@@ -151,7 +151,7 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px
 .layers-mini div { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; }
 
 /* ---------- defense pipeline */
-.pipeline { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.pipeline { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
 .stage { position: relative; padding: 12px; border-radius: 10px; border: 1px solid var(--border-2); background: var(--bg-2); min-height: 108px; }
 .stage::after { content: ""; position: absolute; right: -9px; top: 50%; width: 8px; height: 2px; background: var(--border-2); }
 .stage:last-child::after { display: none; }

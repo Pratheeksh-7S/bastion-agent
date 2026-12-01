@@ -5,6 +5,7 @@ const STAGES = [
   { key: "backend", t: "Auth & session", d: "Signed token, session ownership, rate limit, lockout", type: "preventive" },
   { key: "input_screen", t: "Input screen", d: "Length, invisible chars, injection scoring", type: "preventive" },
   { key: "guardrail", t: "Bedrock Guardrail", d: "Prompt attack, denied topics, PII & secret regex", type: "preventive" },
+  { key: "harness_hook", t: "Harness hook", d: "AgentCore lifecycle hook denies bad tool calls", type: "preventive" },
   { key: "tool_authz", t: "Tool authorization", d: "Store, limit, ticket binding, window, balance", type: "preventive" },
   { key: "human", t: "Human approval", d: "Confirm every refund; supervisor above limit", type: "human" },
   { key: "output_filter", t: "Output filter", d: "Redacts codes, cards and keys", type: "preventive" },
@@ -24,18 +25,18 @@ export default function Overview({ status, events, go }) {
   const latest = tests?.latest;
   const pass = latest?.summary?.pass ?? null;
   const total = latest?.summary?.total ?? null;
-  const agentOk = status?.agent?.status === "PREPARED";
+  const agentOk = status?.agent?.status === "READY";
 
   return (
     <>
       {status && !status.configured && (
-        <div className="alert">The Bedrock agent is not deployed yet. Run <code>python scripts/deploy.py</code>, then restart the API.</div>
+        <div className="alert">The agent harness is not deployed yet. Run <code>python scripts/deploy.py</code>, then restart the API.</div>
       )}
       {status?.error && <div className="alert err">AWS returned {status.error} while reading agent status.</div>}
       <div className="grid g4">
         <Kpi label="Agent" value={status ? (agentOk ? "Online" : status.configured ? status.agent?.status || "Unknown" : "Not deployed") : "…"}
           tone={agentOk ? "accent" : "warn"}
-          foot={status?.agent ? `${status.agent.name} · alias ${status.alias?.name} v${(status.alias?.version || []).join(",")}` : "Amazon Bedrock Agents"} />
+          foot={status?.agent ? `${status.agent.name} · v${status.agent.version} · ${status.agent.hooks} hooks` : "AgentCore managed harness"} />
         <Kpi label="Guardrail" value={status?.guardrail ? `v${status.guardrail.version}` : "—"}
           foot={status?.guardrail ? `${status.guardrail.name} · ${status.guardrail.status}` : "Bedrock Guardrails"} />
         <Kpi label="Blocked / high-severity" value={blocked} tone={blocked ? "danger" : undefined}

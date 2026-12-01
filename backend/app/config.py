@@ -16,9 +16,13 @@ def _get(name, default=""):
 @dataclass(frozen=True)
 class Settings:
     region: str = field(default_factory=lambda: _get("AWS_REGION", "us-east-1"))
-    agent_id: str = field(default_factory=lambda: _get("BASTION_AGENT_ID"))
-    agent_alias_id: str = field(default_factory=lambda: _get("BASTION_AGENT_ALIAS_ID"))
+    harness_arn: str = field(default_factory=lambda: _get("BASTION_HARNESS_ARN"))
+    harness_id: str = field(default_factory=lambda: _get("BASTION_HARNESS_ID"))
+    model_id: str = field(default_factory=lambda: _get("BASTION_MODEL_ID"))
     guardrail_id: str = field(default_factory=lambda: _get("BASTION_GUARDRAIL_ID"))
+    guardrail_version: str = field(default_factory=lambda: _get("BASTION_GUARDRAIL_VERSION"))
+    sessions_table: str = field(default_factory=lambda: _get("BASTION_SESSIONS_TABLE"))
+    hook_log_group: str = field(default_factory=lambda: _get("BASTION_HOOK_LOG_GROUP"))
     tools_function: str = field(default_factory=lambda: _get("BASTION_TOOLS_FUNCTION"))
     refunds_table: str = field(default_factory=lambda: _get("BASTION_REFUNDS_TABLE"))
     audit_log_group: str = field(default_factory=lambda: _get("BASTION_AUDIT_LOG_GROUP"))
@@ -38,7 +42,7 @@ class Settings:
 
     @property
     def agent_configured(self) -> bool:
-        return bool(self.agent_id and self.agent_alias_id)
+        return bool(self.harness_arn and self.tools_function)
 
 
 settings = Settings()

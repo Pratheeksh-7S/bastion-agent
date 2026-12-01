@@ -16,7 +16,7 @@ const VIEWS = [
   { id: "rules", label: "Rulebook", icon: "book", title: "Rulebook", sub: "Each rule and the technical controls that enforce it" },
   { id: "security", label: "Security monitor", icon: "alert", title: "Security monitor", sub: "Blocked attempts and policy decisions, by layer" },
   { id: "activity", label: "Activity", icon: "pulse", title: "Activity history", sub: "Full audit trail (also shipped to CloudWatch Logs)" },
-  { id: "tests", label: "Adversarial lab", icon: "flask", title: "Adversarial test lab", sub: "Attacks run against the live Bedrock agent, with evidence" },
+  { id: "tests", label: "Adversarial lab", icon: "flask", title: "Adversarial test lab", sub: "Attacks run against the live AgentCore harness, with evidence" },
   { id: "approvals", label: "Refund ledger", icon: "stamp", title: "Refund ledger & approvals", sub: "Refunds recorded by the tool layer; supervisor approvals" },
 ];
 
@@ -51,7 +51,7 @@ function Shell({ session, view, go, onLogout }) {
   const [events] = usePoll(() => api("/security-events?limit=200"), 10000, []);
   const current = VIEWS.find((v) => v.id === view) || VIEWS[0];
   const highRecent = (events?.items || []).filter((e) => e.severity === "high" && Date.now() - new Date(e.ts) < 3600e3).length;
-  const agentOk = status?.agent?.status === "PREPARED" && status?.alias?.status === "PREPARED";
+  const agentOk = status?.agent?.status === "READY";
 
   return (
     <div className="shell">

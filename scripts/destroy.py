@@ -2,8 +2,8 @@
 
     python scripts/destroy.py --yes
 
-This is irreversible: it deletes the DynamoDB tables, the agent, the guardrail,
-the Lambda, the IAM roles, the log groups and the artifact bucket.
+This is irreversible: it deletes the harness, the DynamoDB tables, the
+guardrail, the Lambdas, the IAM roles, the log groups and the artifact bucket.
 """
 import argparse
 
@@ -18,6 +18,11 @@ def main():
         raise SystemExit("Refusing to delete without --yes.")
     sess = session()
     account = sess.client("sts").get_caller_identity()["Account"]
+    ctl = sess.client("bedrock-agentcore-control")
+    for h in ctl.list_harnesses().get("harnesses", []):
+        if h.get("harnessName") == "bastion_refund_agent":
+            ctl.delete_harness(harnessId=h["harnessId"])
+            print("deleted harness bastion_refund_agent")
     cfn = sess.client("cloudformation")
     cfn.delete_stack(StackName="bastion")
     print("deleting stack bastion ...")

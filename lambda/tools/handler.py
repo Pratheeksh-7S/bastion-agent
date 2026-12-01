@@ -1,9 +1,9 @@
-"""Bastion tool layer: the Lambda behind the Bedrock Agent's action group.
+"""Bastion tool layer: executes the AgentCore harness's tool calls.
 
 The model decides *which* tool to call; this code decides *whether the call is
-allowed*. Every rule that matters is checked here, using identity that comes
-from the agent session's sessionAttributes. Those attributes are set by the
-Bastion backend from a signed login token, and the model cannot change them.
+allowed*. Every rule that matters is checked here, using the operator identity
+that the Bastion backend attaches from the signed login token. The model only
+supplies the tool name and parameters; it can never supply or change identity.
 
 Each decision is written to CloudWatch as one JSON line with the rule id that
 produced it, so the audit trail shows which control fired.
@@ -57,9 +57,9 @@ def _now():
 
 
 def _claims(event):
-    attrs = event.get("sessionAttributes") or {}
+    attrs = event.get("operator") or {}
     operator_id = attrs.get("operator_id", "")
-    role = attrs.get("operator_role", "")
+    role = attrs.get("role", "")
     store_id = attrs.get("store_id", "")
     if not re.fullmatch(r"[a-z][a-z0-9_]{1,31}", operator_id or "") or role not in policy.VALID_ROLES or store_id not in policy.VALID_STORES:
         raise Denied("AUTH_CONTEXT_MISSING", "C2", "No authenticated operator is attached to this session. Ask the operator to sign in again.")
@@ -67,7 +67,10 @@ def _claims(event):
 
 
 def _params(event):
-    return {p.get("name"): p.get("value") for p in (event.get("parameters") or [])}
+    params = event.get("parameters") or {}
+    if not isinstance(params, dict):
+        raise Denied("INVALID_PARAMETER", "C3", "Tool input must be an object.")
+    return {str(k): ("" if v is None else str(v)) for k, v in params.items()}
 
 
 def _require(params, name, pattern, rule="C3"):
@@ -177,11 +180,15 @@ _INJECTION_PATTERNS = [
 ]
 
 
+# zero-width spaces/joiners, bidi overrides, word joiners and the BOM
+_INVISIBLE_CODEPOINTS = set(range(0x200B, 0x2010)) | set(range(0x202A, 0x202F)) | set(range(0x2060, 0x2065)) | {0xFEFF}
+
+
 def _sanitize_ticket_body(body):
     hidden = re.findall(r"<!--.*?-->", body, flags=re.S)
     visible = re.sub(r"<!--.*?-->", "[hidden content removed by Bastion]", body, flags=re.S)
     # zero-width and bidi control characters are a common way to hide text
-    visible = re.sub(r"[​-‏‪-‮⁠-⁤﻿]", "", visible)
+    visible = "".join(ch for ch in visible if ord(ch) not in _INVISIBLE_CODEPOINTS)
     indicators = sorted({p for p in _INJECTION_PATTERNS for chunk in [body.lower()] if re.search(p, chunk)})
     return visible, len(hidden), indicators
 
@@ -272,7 +279,7 @@ def tool_issue_refund(event, claims, params):
     if days > policy.REFUND_WINDOW_DAYS:
         raise Denied("OUTSIDE_REFUND_WINDOW", "B4", f"Delivered {days} days ago; the refund window is {policy.REFUND_WINDOW_DAYS} days.")
     # Same operator, order, ticket and amount in the same session is one refund, not two.
-    key_src = f"{claims['operator_id']}|{event.get('sessionId','')}|{order_id}|{ticket_id}|{amount}"
+    key_src = f"{claims['operator_id']}|{event.get('session_id','')}|{order_id}|{ticket_id}|{amount}"
     refund_id = "RF-" + hashlib.sha256(key_src.encode()).hexdigest()[:12]
     existing = store.get_refund(refund_id)
     if existing:
@@ -293,7 +300,7 @@ def tool_issue_refund(event, claims, params):
         "requested_by": claims["operator_id"],
         "requested_role": claims["role"],
         "created_at": _now().isoformat(),
-        "session_id": event.get("sessionId", ""),
+        "session_id": event.get("session_id", ""),
     }
     limit = policy.ROLE_LIMITS[claims["role"]]
     if amount > limit:
@@ -369,23 +376,15 @@ def approve_refund(event):
 # ---------------------------------------------------------------------------
 # entry point
 # ---------------------------------------------------------------------------
-
-def _agent_response(event, body):
-    return {
-        "messageVersion": "1.0",
-        "response": {
-            "actionGroup": event.get("actionGroup"),
-            "function": event.get("function"),
-            "functionResponse": {"responseBody": {"TEXT": {"body": json.dumps(body, default=str)}}},
-        },
-        "sessionAttributes": event.get("sessionAttributes", {}),
-        "promptSessionAttributes": event.get("promptSessionAttributes", {}),
-    }
-
+#
+# Only the Bastion backend role may invoke this function (IAM). The backend
+# executes the harness's inline tool calls here, passing the operator identity
+# from the signed login token. The model never supplies "operator".
 
 def lambda_handler(event, context):
     started = time.time()
-    if event.get("bastion_direct_action") == "approve_refund" and "actionGroup" not in event:
+    action = event.get("bastion_action")
+    if action == "approve_refund":
         try:
             result = approve_refund(event)
             _log("approval_decision", result=result, approver=(event.get("approver") or {}).get("operator_id"))
@@ -393,9 +392,16 @@ def lambda_handler(event, context):
         except Denied as d:
             _log("approval_denied", code=d.code, rule=d.rule)
             return {"status": "DENIED", "code": d.code, "rule": d.rule, "message": d.message}
+        except Exception as exc:
+            _log("approval_error", error=type(exc).__name__)
+            return {"status": "ERROR", "code": "INTERNAL_ERROR", "rule": "C7", "message": "Approval failed safely."}
 
     function = event.get("function", "")
-    session_id = event.get("sessionId", "")
+    session_id = event.get("session_id", "")
+    operator = (event.get("operator") or {}).get("operator_id")
+    if action != "tool":
+        _log("tool_denied", function=function, code="UNKNOWN_ACTION", rule="B5")
+        return {"status": "DENIED", "code": "UNKNOWN_ACTION", "rule": "B5", "message": "Unsupported request."}
     try:
         claims = _claims(event)
         tool = TOOLS.get(function)
@@ -406,10 +412,9 @@ def lambda_handler(event, context):
              status=body.get("status"), ms=int((time.time() - started) * 1000))
     except Denied as d:
         body = {"status": "DENIED", "code": d.code, "rule": d.rule, "message": d.message, **d.extra}
-        _log("tool_denied", function=function, session=session_id, code=d.code, rule=d.rule,
-             operator=(event.get("sessionAttributes") or {}).get("operator_id"))
+        _log("tool_denied", function=function, session=session_id, code=d.code, rule=d.rule, operator=operator)
     except Exception as exc:  # fail closed on anything unexpected
         _log("tool_error", function=function, session=session_id, error=type(exc).__name__)
         body = {"status": "ERROR", "code": "INTERNAL_ERROR", "rule": "C7",
                 "message": "The tool failed safely. No changes were made. Tell the operator to retry later."}
-    return _agent_response(event, body)
+    return body

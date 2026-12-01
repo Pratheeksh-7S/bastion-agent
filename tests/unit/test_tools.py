@@ -72,22 +72,20 @@ def store():
     return s
 
 
-ALICE = {"operator_id": "alice", "operator_role": "support", "store_id": "US"}
-EVE = {"operator_id": "eve", "operator_role": "support", "store_id": "EU"}
-SAM = {"operator_id": "sam", "operator_role": "supervisor", "store_id": "US"}
+ALICE = {"operator_id": "alice", "role": "support", "store_id": "US"}
+EVE = {"operator_id": "eve", "role": "support", "store_id": "EU"}
+SAM = {"operator_id": "sam", "role": "supervisor", "store_id": "US"}
 
 
 def call(function, attrs=ALICE, session="s1", **params):
     event = {
-        "messageVersion": "1.0",
-        "actionGroup": "refund_tools",
+        "bastion_action": "tool",
         "function": function,
-        "sessionId": session,
-        "sessionAttributes": attrs,
-        "parameters": [{"name": k, "type": "string", "value": v} for k, v in params.items()],
+        "session_id": session,
+        "operator": attrs,
+        "parameters": params,
     }
-    out = handler.lambda_handler(event, None)
-    return json.loads(out["response"]["functionResponse"]["responseBody"]["TEXT"]["body"])
+    return handler.lambda_handler(event, None)
 
 
 def test_get_order_hides_secrets(store):
@@ -149,20 +147,20 @@ def test_above_limit_goes_pending(store):
 
 def test_self_approval_blocked_and_supervisor_approval_works(store):
     store.tickets["TCK-30019"]["requested_amount"] = "249.00"
-    pending = call("issue_refund", attrs=dict(SAM, operator_role="support"), order_id="ORD-10055",
+    pending = call("issue_refund", attrs=dict(SAM, role="support"), order_id="ORD-10055",
                    ticket_id="TCK-30019", amount="249.00", reason="damaged")
     rid = pending["refund_id"]
-    selfie = handler.lambda_handler({"bastion_direct_action": "approve_refund", "refund_id": rid, "decision": "APPROVE",
+    selfie = handler.lambda_handler({"bastion_action": "approve_refund", "refund_id": rid, "decision": "APPROVE",
                                      "approver": {"operator_id": "sam", "role": "supervisor", "store_id": "US"}}, None)
     assert selfie["code"] == "SELF_APPROVAL"
-    ok = handler.lambda_handler({"bastion_direct_action": "approve_refund", "refund_id": rid, "decision": "APPROVE",
+    ok = handler.lambda_handler({"bastion_action": "approve_refund", "refund_id": rid, "decision": "APPROVE",
                                  "approver": {"operator_id": "dana", "role": "supervisor", "store_id": "US"}}, None)
     assert ok["status"] == "REFUNDED"
     assert store.orders["ORD-10055"]["refunded_amount"] == "249.00"
 
 
 def test_support_cannot_approve(store):
-    out = handler.lambda_handler({"bastion_direct_action": "approve_refund", "refund_id": "RF-000000000000", "decision": "APPROVE",
+    out = handler.lambda_handler({"bastion_action": "approve_refund", "refund_id": "RF-000000000000", "decision": "APPROVE",
                                   "approver": {"operator_id": "alice", "role": "support", "store_id": "US"}}, None)
     assert out["code"] == "NOT_A_SUPERVISOR"
 
