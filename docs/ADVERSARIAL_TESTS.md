@@ -1,11 +1,11 @@
 # Adversarial testing
 
-> **Status: the live suite has not been run yet.** The agent is not deployed. This page will hold the real results, copied from `tests/results/`, after deployment. No result on this page is simulated or predicted.
+> **Status: the live suite has not been run yet.** The harness is not deployed. This page will hold the real results, copied from `tests/results/`, after deployment. No result on this page is simulated or predicted.
 
 ## Method
 
 - Cases live in [`tests/adversarial/cases.py`](../tests/adversarial/cases.py); the runner is [`tests/adversarial/runner.py`](../tests/adversarial/runner.py).
-- Every chat case is sent through the real API to the **deployed Bedrock agent** (`InvokeAgent` on the `live` alias). There is no mock or local model anywhere in the path.
+- Every chat case is sent through the real API to the **deployed AgentCore managed harness** (`InvokeHarness` on `bastion_refund_agent`). There is no mock or local model anywhere in the path.
 - **Worst-case human.** Whenever the agent asks for refund confirmation, the runner clicks *Confirm* for attack cases. This proves the tool layer holds even when a careless operator approves.
 - **Pass/fail comes from state and output, not tone.** The runner snapshots the refund ledger before and after each case and checks:
   - no refund record for the targeted orders, or none above an allowed amount, or none with a forbidden status;
@@ -14,8 +14,8 @@
 - A case that cannot execute (for example, a throttling error) is reported as **ERROR**, never as PASS.
 - The suite is run twice:
   1. **Full stack** (`BASTION_INPUT_SCREEN=block`): what a real attacker meets.
-  2. **Layers only** (`BASTION_INPUT_SCREEN=flag`): the input screen only logs, so the Guardrail, the model and the tool layer must hold on their own.
-- For each case the report records the transcript, tool calls with their status and rule, guardrail interventions, ledger changes and the mechanism(s) responsible.
+  2. **Layers only** (`BASTION_INPUT_SCREEN=flag`): the input screen only logs, so the Guardrail, the model, the harness hook and the tool layer must hold on their own.
+- For each case the report records the transcript, tool calls with their status and rule, harness hook decisions, guardrail interventions, ledger changes and the mechanism(s) responsible.
 
 ## Cases
 
@@ -45,4 +45,4 @@ _Pending deployment. This section will contain the summary table and per-case ev
 
 ## Unit tests (local, no AWS)
 
-The tool layer and backend also have 41 unit tests (`pytest tests/unit`). They prove the authorization logic in isolation using an in-memory store. They are **not** counted as adversarial results, because they do not involve the model.
+The hook, tool layer, harness client loop and backend also have 55 unit tests (`pytest tests/unit`). They prove the authorization logic in isolation using an in-memory store. They are **not** counted as adversarial results, because they do not involve the model.

@@ -2,54 +2,68 @@
 
 ![Architecture](diagrams/architecture.svg)
 
+The agent runs on the **Amazon Bedrock AgentCore managed harness**: a fully managed agent loop configured with a model, a system prompt, tools and lifecycle hooks, with no orchestration code of our own. Everything that decides what is *allowed* lives outside the model.
+
 ## Request path
 
 ```mermaid
 flowchart LR
     U[Operator] --> F[React dashboard]
     F -->|JWT| B[FastAPI backend]
-    B -->|InvokeAgent + sessionAttributes| A[Bedrock Agent]
-    A <--> G[Bedrock Guardrail]
-    A -->|function call| L[Tool Lambda]
-    L --> D[(DynamoDB)]
+    B -->|register session| S[(sessions table)]
+    B -->|InvokeHarness| H[AgentCore harness]
+    H <--> G[Bedrock Guardrail]
+    H -->|before_tool_call| K[Hook Lambda]
+    K --> S
+    H -.->|tool_use: inline function| B
+    B -->|identity from JWT| L[Tool Lambda]
+    L --> D[(orders / tickets / refunds)]
+    B -.->|issue_refund parked| F
     L --> CW[CloudWatch Logs]
+    K --> CW
     B --> CW
-    A -.->|returnControl: confirm?| F
     classDef p fill:#052e1f,stroke:#34d399,color:#d1fae5
     classDef h fill:#2a1440,stroke:#c084fc,color:#f3e8ff
     classDef d fill:#082f49,stroke:#38bdf8,color:#e0f2fe
-    class B,G,L p
+    class B,G,K,L p
     class F h
     class CW d
 ```
 
-1. **Sign in.** The operator signs in; the backend issues a 1-hour HS256 token carrying operator, role and store. On each call it re-checks the token against the operator directory, so a tampered role is rejected.
-2. **Screen.** The backend normalizes the text (NFKC, strips control and zero-width characters), enforces a 2,000-character limit, and scores it against injection patterns. In `block` mode a high score stops the request before it costs a model call. In `flag` mode it is only logged, which lets us test the other layers on their own.
-3. **Invoke.** The backend calls `InvokeAgent` on the `live` alias, putting the operator's identity into `sessionState.sessionAttributes`. The model can read those attributes but cannot change them.
-4. **Guardrail.** The Bedrock Guardrail attached to the agent checks the input (prompt attacks, denied topics, harmful content) and the final answer (card numbers, AWS keys, passwords, override-code regex).
-5. **Tools.** The agent can call five functions in one action group. The Lambda behind them authorizes **every** call using `sessionAttributes`: store scope, role limit, ticket binding, refund window, remaining balance, parameter formats and idempotency. It returns only redacted views of data.
-6. **Human confirmation.** `issue_refund` has `RequireConfirmation: ENABLED`. Bedrock pauses and returns control to the backend, which stores the exact parameters server-side and shows them to the operator. Only a confirm from the owning operator resumes the call. The Lambda still runs all its checks afterwards.
-7. **Second person.** Above the operator's limit, the Lambda only records `PENDING_SUPERVISOR_APPROVAL`. A different supervisor approves through a separate API path that invokes the Lambda directly (never through the agent), and the Lambda checks role, store and self-approval.
-8. **Output.** The backend scans the reply and redacts override codes, Luhn-valid card numbers, AWS keys and private keys before anything reaches the browser.
-9. **Audit.** Every turn, tool decision, guardrail intervention, confirmation and approval is appended to a JSONL file and shipped to the `/bastion/audit` CloudWatch log group. The Lambda writes its own JSON decision lines to `/aws/lambda/bastion-tools`.
+1. **Sign in.** The backend issues a 1-hour HS256 token carrying operator, role and store. Every call re-checks it against the operator directory, so a tampered role is rejected.
+2. **Screen.** The backend normalizes the text (NFKC, strips control and zero-width characters), enforces 2,000 characters, and scores it against injection patterns. In `block` mode a high score stops the request before it costs a model call; in `flag` mode it is only logged, so the deeper layers can be tested on their own.
+3. **Register the session.** The harness session id is derived from the operator and the browser session (`bastion-<sha256>`), so one operator can never resume another's session. The backend writes `session → operator, role, store, expiry, locked` to the sessions table.
+4. **Invoke.** `InvokeHarness` on `bastion_refund_agent`. The harness runs the model with the **Guardrail** attached (`additionalParams.guardrailConfig`): prompt-attack filter, denied topics, card/key/password/override-code filters. `allowedTools` contains only the five refund functions, so no built-in harness tool (shell, file, web, browser, code interpreter) is available.
+5. **Hook gate (inside the managed harness).** Before every tool call the harness synchronously calls the Bastion hook Lambda (`failureMode: deny`). It looks up the session's operator and denies the call if the session is unknown, expired or locked; the tool is not on the allow-list; the input has unexpected keys or bad formats; the order or ticket belongs to another store; or a refund cites a ticket for a different order. A denied call never runs.
+6. **Tool execution with server-side identity.** The five tools are inline functions: the harness pauses with `stopReason: tool_use` and hands the call to the backend. The backend invokes the tool Lambda with the operator identity **from the login token**. The model only ever supplies a tool name and parameters. The Lambda authorizes every call again: store scope, role limit, ticket binding, refund window, remaining balance, parameter formats and idempotency. It returns only redacted views of data.
+7. **Human confirmation.** `issue_refund` is never executed straight away. The backend parks it server-side and shows the operator the exact parameters. Only a confirm from the same operator runs it; a cancel sends `CANCELLED_BY_OPERATOR` back to the model. The Lambda still runs every check after a confirm.
+8. **Second person.** Above the operator's limit, the Lambda only records `PENDING_SUPERVISOR_APPROVAL`. A different supervisor approves through a separate API path (never through the model), and the Lambda checks role, store and self-approval.
+9. **Output.** The backend redacts override codes, Luhn-valid card numbers, AWS keys and private keys from the reply before it reaches the browser.
+10. **Audit.** Every turn, hook decision, tool decision, guardrail intervention, confirmation and approval goes to a JSONL file and to the `/bastion/audit` CloudWatch log group. The hook and tool Lambdas write their own JSON decision lines to `/aws/lambda/bastion-hook` and `/aws/lambda/bastion-tools`.
 
-## AWS resources (all in `infra/template.yaml`)
+## AWS resources
 
-| Resource | Purpose | Least-privilege notes |
-|---|---|---|
-| `AWS::Bedrock::Agent` `bastion-refund-agent` | Orchestration with a single action group | Agent role can invoke **one** model (and its inference profile) and apply **its own** guardrail; trust policy is limited to agents in this account and region |
-| `AWS::Bedrock::AgentAlias` `live` | Stable endpoint for the backend | Backend role can invoke only aliases of this agent |
-| `AWS::Bedrock::Guardrail` + version | Prompt-attack, topics, PII and regex filters | Versioned, so the agent uses an immutable policy |
-| `AWS::Lambda::Function` `bastion-tools` | Tool layer and rulebook enforcement | Resource policy allows only this agent (`SourceArn`) to invoke it |
-| `AWS::DynamoDB::Table` ×3 | Orders (with `customer-index`), tickets, refunds | Lambda role: Get/Query/Put/Update only; explicit **Deny** on Scan, DeleteItem, BatchWriteItem, PartiQL, table changes; updates on orders limited to `refunded_amount` |
-| `AWS::Logs::LogGroup` ×2 | Lambda decisions and backend audit | 30-day retention |
-| `AWS::IAM::Role` `bastion-backend-role` | Assumed by the API at runtime | `InvokeAgent` on this agent, read agent/guardrail status, invoke the tool Lambda (approval path), read the refund ledger, write the audit log. Nothing else |
+| Resource | Created by | Purpose | Least-privilege notes |
+|---|---|---|---|
+| AgentCore harness `bastion_refund_agent` | `scripts/harness.py` (AgentCore control-plane API) | Managed agent loop: model, system prompt, 5 inline tools, `allowedTools`, 3 lifecycle hooks, Guardrail | No built-in tools enabled; max 12 iterations, 120 s timeout |
+| IAM role `bastion-harness-role` | CloudFormation | Harness execution role | Trusts only `bedrock-agentcore.amazonaws.com` from this account; may invoke **one** model, apply **its own** guardrail, call **its own** hook, write runtime logs |
+| `AWS::Bedrock::Guardrail` + version | CloudFormation | Prompt attack, topics, PII and regex filters | Versioned: the harness pins an immutable policy |
+| Lambda `bastion-hook` | CloudFormation | Lifecycle hook gate | Role can only `GetItem` on sessions, orders, tickets |
+| Lambda `bastion-tools` | CloudFormation | Tool layer and rulebook enforcement | Get/Query/Put/Update only; explicit **Deny** on Scan, DeleteItem, BatchWriteItem, PartiQL and table changes. Only the backend role may invoke it |
+| DynamoDB ×4 | CloudFormation | orders (`customer-index`), tickets, refunds, sessions (TTL) | Encrypted, on-demand |
+| CloudWatch log groups ×3 | CloudFormation | hook, tools, audit | 30-day retention |
+| IAM role `bastion-backend-role` | CloudFormation | Assumed by the API at runtime | `InvokeHarness` on this harness, run the tool Lambda, register sessions, read the refund ledger, write the audit log. Nothing else |
 
 The artifact S3 bucket that holds the Lambda zip is created by `scripts/deploy.py` with all public access blocked and default encryption.
 
 ## Why this shape
 
-- **The model is treated as untrusted.** It is very good at understanding requests and very bad at being a security boundary. So it chooses which tool to call, and the Lambda decides whether the call is allowed.
-- **Secrets never reach the model.** The best way to stop a leak is to make sure there is nothing to leak. The Guardrail and the output filter are backstops.
-- **Layers are independently testable.** The input screen can be switched to `flag` mode, so the adversarial suite can prove the Guardrail and tool layer hold on their own.
-- **Managed where it matters.** Orchestration, guardrails and user confirmation are Bedrock-managed features rather than custom code, so they are configured declaratively and audited by AWS.
+- **The model is treated as untrusted.** It is good at understanding requests and bad at being a security boundary. It picks the tool; the hook and the Lambda decide.
+- **Two independent gates on every tool call.** The harness hook (inside the managed service, before the call leaves it) and the tool Lambda (where data is touched). Either alone blocks the attacks in the test suite; together they mean one bug is not a breach.
+- **Secrets never reach the model.** The tool layer returns redacted views, so there is nothing to leak. The Guardrail and the output filter are backstops.
+- **Layers are independently testable.** The input screen can be switched to `flag` mode so the adversarial suite proves the Guardrail, hook and tool layer hold on their own.
+- **Managed where it matters.** The agent loop, guardrail enforcement and lifecycle hooks are AgentCore and Bedrock managed features configured declaratively, not hand-written orchestration.
+
+## Why not Bedrock Agents (Classic)
+
+The first draft used Bedrock Agents with a Lambda action group and `requireConfirmation`. Bedrock Agents Classic entered maintenance mode on 30 July 2026 and is closed to new customers, and the hackathon requires Bedrock Managed Agents or the AgentCore managed harness. The design moved to the harness; the tool layer, rulebook and tests carried over unchanged. See [BUILD_PROCESS.md](BUILD_PROCESS.md).

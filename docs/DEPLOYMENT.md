@@ -2,14 +2,15 @@
 
 ## Prerequisites
 
-- An AWS account and an IAM principal allowed to create CloudFormation stacks with named IAM roles, Bedrock agents and guardrails, Lambda, DynamoDB, CloudWatch Logs and one S3 bucket.
-- **Model access** in the Amazon Bedrock console for the model you choose (default: Amazon Nova Pro via the `us.amazon.nova-pro-v1:0` inference profile).
+- An AWS account and an IAM principal allowed to create CloudFormation stacks with named IAM roles, Bedrock guardrails, AgentCore harnesses (`bedrock-agentcore:CreateHarness`, `CreateAgentRuntime`, `iam:PassRole` on the harness role), Lambda, DynamoDB, CloudWatch Logs and one S3 bucket.
+- A Region where the AgentCore managed harness is available (default `us-east-1`).
+- **Model access** in the Amazon Bedrock console for the model you choose (default: Claude Sonnet via the `global.anthropic.claude-sonnet-5-5` inference profile).
 - Python 3.12, Node 20+.
 - AWS credentials configured the standard way (`aws configure`, `aws configure sso`, or environment variables). Bastion never reads or stores keys itself.
 
 ## Cost
 
-Everything is pay-per-use: DynamoDB on demand, Lambda, CloudWatch Logs, and Bedrock model and Guardrail calls. A full adversarial run is about 30 agent turns. The stack has no hourly charges, but check current Bedrock pricing for your model before running large test loops. Remove everything with `python scripts/destroy.py --yes` when finished.
+Everything is pay-per-use: DynamoDB on demand, Lambda, CloudWatch Logs, AgentCore harness runtime, and Bedrock model and Guardrail calls. A full adversarial run is about 30 agent turns. The stack has no hourly charges, but check current Bedrock pricing for your model before running large test loops. Remove everything with `python scripts/destroy.py --yes` when finished.
 
 ## Steps
 
@@ -26,9 +27,9 @@ cd frontend; npm install; npm run build; cd ..
 The script:
 
 1. creates a private, encrypted artifact bucket `bastion-artifacts-<account>-<region>` (if missing),
-2. packages and uploads `lambda/tools`,
+2. packages and uploads `lambda/tools` (tool layer and hook),
 3. creates or updates the `bastion` CloudFormation stack (`CAPABILITY_NAMED_IAM`),
-4. prepares the agent and moves the `live` alias to a new version,
+4. creates or updates the AgentCore harness `bastion_refund_agent` and waits for `READY`,
 5. writes resource IDs to `backend/.env` (git-ignored) and generates a JWT secret if missing,
 6. seeds the synthetic demo data.
 
@@ -43,10 +44,10 @@ Open <http://127.0.0.1:8000>. For frontend development use `npm run dev` in `fro
 ### Using another model
 
 ```powershell
-.\.venv\Scripts\python scripts\deploy.py --model us.anthropic.claude-3-5-haiku-20241022-v1:0 --base-model anthropic.claude-3-5-haiku-20241022-v1:0
+.\.venv\Scripts\python scripts\deploy.py --model <inference-profile-id> --model-pattern "<foundation-model-id-prefix>*"
 ```
 
-The agent role's IAM policy is generated from these two values, so it only ever allows the model you deploy.
+The harness role's IAM policy is generated from these two values, so it only ever allows the model you deploy.
 
 ## Running the adversarial suite
 
@@ -71,4 +72,4 @@ To test the layers behind the input screen, restart the API with `BASTION_INPUT_
 .\.venv\Scripts\python scripts\destroy.py --yes
 ```
 
-This deletes the stack (agent, guardrail, Lambda, tables, roles, log groups) and the artifact bucket. It cannot be undone.
+This deletes the harness, the stack (guardrail, Lambdas, tables, roles, log groups) and the artifact bucket. It cannot be undone.

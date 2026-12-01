@@ -22,7 +22,7 @@
 
   <!-- AWS boundary -->
   <rect x="560" y="96" width="610" height="470" class="aws" rx="16"/>
-  <text x="580" y="122" fill="#fbbf24" font-size="13" font-weight="700">AWS account (us-east-1) · deployed by CloudFormation</text>
+  <text x="580" y="122" fill="#fbbf24" font-size="13" font-weight="700">AWS account (us-east-1) · CloudFormation + AgentCore control plane</text>
 
   <!-- User -->
   <rect x="40" y="170" width="140" height="92" class="box"/>
@@ -45,18 +45,18 @@
   <rect x="320" y="216" width="192" height="24" rx="6" class="p"/><text x="330" y="233" class="c pt">P  signed JWT, session owner</text>
   <rect x="320" y="246" width="192" height="24" rx="6" class="p"/><text x="330" y="263" class="c pt">P  rate limit + lockout (C8)</text>
   <rect x="320" y="276" width="192" height="24" rx="6" class="p"/><text x="330" y="293" class="c pt">P  input screening (C5)</text>
-  <rect x="320" y="306" width="192" height="24" rx="6" class="p"/><text x="330" y="323" class="c pt">P  identity → sessionAttributes</text>
+  <rect x="320" y="306" width="192" height="24" rx="6" class="p"/><text x="330" y="323" class="c pt">P  runs tools w/ server identity</text>
   <rect x="320" y="336" width="192" height="24" rx="6" class="p"/><text x="330" y="353" class="c pt">P  output redaction (B2)</text>
   <rect x="320" y="366" width="192" height="24" rx="6" class="d"/><text x="330" y="383" class="c dt">D  audit trail</text>
   <rect x="320" y="396" width="192" height="24" rx="6" class="h"/><text x="330" y="413" class="c ht">H  supervisor approvals API</text>
 
   <!-- Bedrock Agent -->
   <rect x="590" y="150" width="200" height="150" class="box"/>
-  <text x="610" y="182" class="t">Bedrock Agent</text>
-  <text x="610" y="202" class="s">alias "live" · one job</text>
-  <text x="610" y="220" class="s">agent role: 1 model + guardrail</text>
-  <rect x="610" y="232" width="164" height="24" rx="6" class="p"/><text x="620" y="249" class="c pt">P  5-function allow-list</text>
-  <rect x="610" y="262" width="164" height="24" rx="6" class="h"/><text x="620" y="279" class="c ht">H  requireConfirmation</text>
+  <text x="610" y="180" class="t">AgentCore harness</text>
+  <text x="610" y="198" class="s">managed · one job · 1 model</text>
+  <rect x="610" y="208" width="164" height="24" rx="6" class="p"/><text x="620" y="225" class="c pt">P  allowedTools: 5 only</text>
+  <rect x="610" y="236" width="164" height="24" rx="6" class="p"/><text x="620" y="253" class="c pt">P  lifecycle hook gate</text>
+  <rect x="610" y="264" width="164" height="24" rx="6" class="h"/><text x="620" y="281" class="c ht">H  refund parked for OK</text>
 
   <!-- Guardrail -->
   <rect x="830" y="150" width="310" height="150" class="box"/>
@@ -68,8 +68,8 @@
 
   <!-- Tools Lambda -->
   <rect x="590" y="340" width="300" height="200" class="box"/>
-  <text x="610" y="372" class="t">Tool Lambda (action group)</text>
-  <text x="610" y="392" class="s">authorizes every call from sessionAttributes</text>
+  <text x="610" y="372" class="t">Hook + Tool Lambdas</text>
+  <text x="610" y="392" class="s">hook: deny before run · tools: authorize</text>
   <rect x="610" y="404" width="262" height="24" rx="6" class="p"/><text x="620" y="421" class="c pt">P  store scope · role limit · window</text>
   <rect x="610" y="432" width="262" height="24" rx="6" class="p"/><text x="620" y="449" class="c pt">P  ticket binding · balance · idempotency</text>
   <rect x="610" y="460" width="262" height="24" rx="6" class="p"/><text x="620" y="477" class="c pt">P  redacted views · ticket sanitizer</text>
@@ -96,8 +96,8 @@
   <path class="line" d="M890 500 H930"/>
   <path class="line" d="M530 420 C 760 640, 980 620, 1035 540"/>
 
-  <text x="538" y="214" class="s">InvokeAgent</text>
-  <text x="700" y="326" class="s">function call</text>
+  <text x="534" y="214" class="s">InvokeHarness</text>
+  <text x="700" y="326" class="s">inline tool call</text>
   <text x="700" y="640" class="s">audit events (PutLogEvents)</text>
 
   <!-- legend -->
@@ -108,6 +108,6 @@
   <text x="496" y="640" fill="#e7ecf7" font-size="13">Human approval: a person decides</text>
   <rect x="800" y="624" width="26" height="22" rx="6" class="d"/><text x="806" y="640" class="c dt">D</text>
   <text x="836" y="640" fill="#e7ecf7" font-size="13">Detective: records and surfaces it</text>
-  <text x="60" y="680" class="s">Key property: the model chooses which tool to call, but the Lambda decides whether the call is allowed, using identity the model cannot change.</text>
-  <text x="60" y="702" class="s">A prompt injection that fools the model still meets the Guardrail, the tool layer, human confirmation, IAM and the output filter.</text>
+  <text x="60" y="680" class="s">Key property: the model chooses which tool to call; the harness hook and the tool Lambda decide whether it is allowed, using identity the model cannot change.</text>
+  <text x="60" y="702" class="s">A prompt injection that fools the model still meets the Guardrail, the hook, the tool layer, human confirmation, IAM and the output filter.</text>
 </svg>

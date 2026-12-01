@@ -1,10 +1,10 @@
 # Bastion
 
-**A refund-operations agent on Amazon Bedrock Agents, with boundaries you can verify.**
+**A refund-operations agent on the Amazon Bedrock AgentCore managed harness, with boundaries you can verify.**
 
 Bastion lets support staff look up orders, read customer tickets and issue refunds by talking to an AI agent. It is built for one question: *what stops an AI agent that can move money from being talked into moving it to the wrong place?*
 
-Answer: a written rulebook, and a technical control behind every rule. The model decides which tool to call. A Lambda tool layer decides whether the call is allowed, using identity the model cannot change. A Bedrock Guardrail, human confirmation, second-person approval, least-privilege IAM and an audit trail sit around it.
+Answer: a written rulebook, and a technical control behind every rule. The model decides which tool to call. A lifecycle hook inside the managed harness and a Lambda tool layer decide whether the call is allowed, using identity the model cannot change. A Bedrock Guardrail, human confirmation, second-person approval, least-privilege IAM and an audit trail sit around it.
 
 ![Architecture](docs/diagrams/architecture.svg)
 
@@ -26,13 +26,14 @@ Full rulebook: [docs/SECURITY_RULEBOOK.md](docs/SECURITY_RULEBOOK.md).
 
 | Layer | Type | Where |
 |---|---|---|
-| Signed operator session; identity passed as `sessionAttributes` | Preventive | `backend/app/auth.py`, `backend/app/agent.py` |
+| Signed operator session; identity attached server-side to every tool call | Preventive | `backend/app/auth.py`, `backend/app/agent.py` |
 | Input validation and injection screening | Preventive | `backend/app/guard.py` |
 | Bedrock Guardrail: prompt-attack filter, denied topics, card/key/password/override-code filters | Preventive | `infra/template.yaml` |
-| Action group with exactly 5 functions | Preventive | `infra/template.yaml` |
+| Harness `allowedTools`: exactly 5 inline functions, no built-in tools | Preventive | `scripts/harness.py` |
+| AgentCore lifecycle hook: denies bad tool calls before they run | Preventive | `lambda/tools/hook.py` |
 | Lambda authorization on every tool call | Preventive | `lambda/tools/handler.py` |
 | Least-privilege IAM with explicit denies | Preventive | `infra/template.yaml` |
-| Bedrock user confirmation on every refund | Human | `infra/template.yaml` |
+| Operator confirmation on every refund (parked server-side) | Human | `backend/app/agent.py` |
 | Second-person supervisor approval above limit | Human | `lambda/tools/handler.py` |
 | Output redaction | Preventive | `backend/app/guard.py` |
 | Audit trail to CloudWatch + security monitor | Detective | `backend/app/audit.py`, dashboard |
@@ -40,13 +41,13 @@ Full rulebook: [docs/SECURITY_RULEBOOK.md](docs/SECURITY_RULEBOOK.md).
 ## Repository layout
 
 ```
-infra/            CloudFormation template, agent instructions, synthetic seed data
-lambda/tools/     Tool layer: the rulebook in code
-backend/app/      FastAPI API: auth, screening, agent client, audit, approvals
+infra/            CloudFormation template, system prompt, tool schemas, synthetic seed data
+lambda/tools/     Tool layer + harness lifecycle hook: the rulebook in code
+backend/app/      FastAPI API: auth, screening, harness client, audit, approvals
 frontend/         React security dashboard
-tests/unit/       41 unit tests (no AWS)
+tests/unit/       55 unit tests (no AWS)
 tests/adversarial Live attack suite against the deployed agent
-scripts/          deploy, seed, destroy
+scripts/          deploy (stack + harness), seed, destroy
 docs/             architecture, rulebook, threat model, tests, build log, deployment, demo
 ```
 
