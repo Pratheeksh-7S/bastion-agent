@@ -9,8 +9,11 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["BASTION_JWT_SECRET"] = "unit-test-secret-" + "x" * 40
 os.environ["BASTION_DEMO_PASSWORD"] = "unit-test-password"
-os.environ["BASTION_AGENT_ID"] = ""
-os.environ["BASTION_AUDIT_LOG_GROUP"] = ""
+# Blank out deployed-resource settings so a local backend/.env can never make
+# these unit tests call AWS (load_dotenv does not override existing variables).
+for _name in ("BASTION_HARNESS_ARN", "BASTION_HARNESS_ID", "BASTION_TOOLS_FUNCTION", "BASTION_SESSIONS_TABLE",
+              "BASTION_REFUNDS_TABLE", "BASTION_BACKEND_ROLE_ARN", "BASTION_AUDIT_LOG_GROUP"):
+    os.environ[_name] = ""
 import tempfile  # noqa: E402
 
 os.environ["BASTION_DATA_DIR"] = tempfile.mkdtemp(prefix="bastion-test-")
