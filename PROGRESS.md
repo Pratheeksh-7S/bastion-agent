@@ -1,8 +1,8 @@
-# Bastion build progress
+﻿# Bastion build progress
 
 _Last updated: 2026-12-01_
 
-**Overall: ~20%**
+**Overall: ~55%**
 
 ## Done
 - Repo scaffold, MIT license, `.gitignore`, `.env.example`.
@@ -28,3 +28,4 @@ _Last updated: 2026-12-01_
 
 ## AWS resources created
 None yet. Nothing has been deployed.
+

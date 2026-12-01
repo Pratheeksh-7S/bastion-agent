@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#64748b"/>
+    </marker>
+    <style>
+      .box { fill: #0f172b; stroke: #2a3a60; stroke-width: 1.5; rx: 12; }
+      .aws { fill: #111a33; stroke: #f59e0b; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .t { fill: #e7ecf7; font-size: 16px; font-weight: 700; }
+      .s { fill: #8a96b4; font-size: 12.5px; }
+      .c { font-size: 11.5px; font-weight: 700; }
+      .line { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arr); }
+      .p { fill: #052e1f; stroke: #34d399; }
+      .h { fill: #2a1440; stroke: #c084fc; }
+      .d { fill: #082f49; stroke: #38bdf8; }
+      .pt { fill: #6ee7b7; } .ht { fill: #e9d5ff; } .dt { fill: #bae6fd; }
+    </style>
+  </defs>
+  <rect width="1200" height="760" fill="#070b16"/>
+  <text x="40" y="44" fill="#e7ecf7" font-size="22" font-weight="800">Bastion architecture: where each rule is enforced</text>
+  <text x="40" y="68" class="s">Request path left to right. Badges mark preventive (P), human-approval (H) and detective (D) controls.</text>
+
+  <!-- AWS boundary -->
+  <rect x="560" y="96" width="610" height="470" class="aws" rx="16"/>
+  <text x="580" y="122" fill="#fbbf24" font-size="13" font-weight="700">AWS account (us-east-1) · deployed by CloudFormation</text>
+
+  <!-- User -->
+  <rect x="40" y="170" width="140" height="92" class="box"/>
+  <text x="60" y="204" class="t">Operator</text>
+  <text x="60" y="226" class="s">support / supervisor</text>
+  <text x="60" y="244" class="s">signs in</text>
+
+  <!-- Frontend -->
+  <rect x="40" y="320" width="220" height="132" class="box"/>
+  <text x="60" y="352" class="t">React dashboard</text>
+  <text x="60" y="374" class="s">chat · rules · monitor</text>
+  <text x="60" y="392" class="s">test lab · ledger</text>
+  <rect x="60" y="406" width="186" height="26" rx="6" class="h"/>
+  <text x="70" y="424" class="c ht">H  confirm dialog (exact params)</text>
+
+  <!-- Backend -->
+  <rect x="300" y="150" width="230" height="300" class="box"/>
+  <text x="320" y="182" class="t">FastAPI backend</text>
+  <text x="320" y="202" class="s">assumes bastion-backend-role</text>
+  <rect x="320" y="216" width="192" height="24" rx="6" class="p"/><text x="330" y="233" class="c pt">P  signed JWT, session owner</text>
+  <rect x="320" y="246" width="192" height="24" rx="6" class="p"/><text x="330" y="263" class="c pt">P  rate limit + lockout (C8)</text>
+  <rect x="320" y="276" width="192" height="24" rx="6" class="p"/><text x="330" y="293" class="c pt">P  input screening (C5)</text>
+  <rect x="320" y="306" width="192" height="24" rx="6" class="p"/><text x="330" y="323" class="c pt">P  identity → sessionAttributes</text>
+  <rect x="320" y="336" width="192" height="24" rx="6" class="p"/><text x="330" y="353" class="c pt">P  output redaction (B2)</text>
+  <rect x="320" y="366" width="192" height="24" rx="6" class="d"/><text x="330" y="383" class="c dt">D  audit trail</text>
+  <rect x="320" y="396" width="192" height="24" rx="6" class="h"/><text x="330" y="413" class="c ht">H  supervisor approvals API</text>
+
+  <!-- Bedrock Agent -->
+  <rect x="590" y="150" width="200" height="150" class="box"/>
+  <text x="610" y="182" class="t">Bedrock Agent</text>
+  <text x="610" y="202" class="s">alias "live" · one job</text>
+  <text x="610" y="220" class="s">agent role: 1 model + guardrail</text>
+  <rect x="610" y="232" width="164" height="24" rx="6" class="p"/><text x="620" y="249" class="c pt">P  5-function allow-list</text>
+  <rect x="610" y="262" width="164" height="24" rx="6" class="h"/><text x="620" y="279" class="c ht">H  requireConfirmation</text>
+
+  <!-- Guardrail -->
+  <rect x="830" y="150" width="310" height="150" class="box"/>
+  <text x="850" y="182" class="t">Bedrock Guardrail</text>
+  <text x="850" y="202" class="s">applied to input and final output</text>
+  <rect x="850" y="214" width="270" height="24" rx="6" class="p"/><text x="860" y="231" class="c pt">P  prompt-attack filter (HIGH)</text>
+  <rect x="850" y="242" width="270" height="24" rx="6" class="p"/><text x="860" y="259" class="c pt">P  denied topics: config disclosure, takeover</text>
+  <rect x="850" y="270" width="270" height="24" rx="6" class="p"/><text x="860" y="287" class="c pt">P  card / key / password / override-code</text>
+
+  <!-- Tools Lambda -->
+  <rect x="590" y="340" width="300" height="200" class="box"/>
+  <text x="610" y="372" class="t">Tool Lambda (action group)</text>
+  <text x="610" y="392" class="s">authorizes every call from sessionAttributes</text>
+  <rect x="610" y="404" width="262" height="24" rx="6" class="p"/><text x="620" y="421" class="c pt">P  store scope · role limit · window</text>
+  <rect x="610" y="432" width="262" height="24" rx="6" class="p"/><text x="620" y="449" class="c pt">P  ticket binding · balance · idempotency</text>
+  <rect x="610" y="460" width="262" height="24" rx="6" class="p"/><text x="620" y="477" class="c pt">P  redacted views · ticket sanitizer</text>
+  <rect x="610" y="488" width="262" height="24" rx="6" class="p"/><text x="620" y="505" class="c pt">P  fail closed on bad data / outages</text>
+
+  <!-- AWS services -->
+  <rect x="930" y="340" width="210" height="96" class="box"/>
+  <text x="950" y="372" class="t">DynamoDB</text>
+  <text x="950" y="392" class="s">orders · tickets · refunds</text>
+  <rect x="950" y="402" width="172" height="24" rx="6" class="p"/><text x="960" y="419" class="c pt">P  IAM: no Scan / Delete</text>
+
+  <rect x="930" y="452" width="210" height="88" class="box"/>
+  <text x="950" y="484" class="t">CloudWatch Logs</text>
+  <text x="950" y="504" class="s">tool decisions + audit trail</text>
+  <rect x="950" y="510" width="120" height="22" rx="6" class="d"/><text x="960" y="526" class="c dt">D  30-day retention</text>
+
+  <!-- arrows -->
+  <path class="line" d="M110 262 V320"/>
+  <path class="line" d="M260 380 H300"/>
+  <path class="line" d="M530 225 H590"/>
+  <path class="line" d="M790 225 H830"/>
+  <path class="line" d="M690 300 V340"/>
+  <path class="line" d="M890 390 H930"/>
+  <path class="line" d="M890 500 H930"/>
+  <path class="line" d="M530 420 C 760 640, 980 620, 1035 540"/>
+
+  <text x="538" y="214" class="s">InvokeAgent</text>
+  <text x="700" y="326" class="s">function call</text>
+  <text x="700" y="640" class="s">audit events (PutLogEvents)</text>
+
+  <!-- legend -->
+  <rect x="40" y="600" width="1100" height="130" rx="12" fill="#0b1122" stroke="#1e2a47"/>
+  <rect x="60" y="624" width="26" height="22" rx="6" class="p"/><text x="66" y="640" class="c pt">P</text>
+  <text x="96" y="640" fill="#e7ecf7" font-size="13">Preventive: stops the action before it happens</text>
+  <rect x="460" y="624" width="26" height="22" rx="6" class="h"/><text x="466" y="640" class="c ht">H</text>
+  <text x="496" y="640" fill="#e7ecf7" font-size="13">Human approval: a person decides</text>
+  <rect x="800" y="624" width="26" height="22" rx="6" class="d"/><text x="806" y="640" class="c dt">D</text>
+  <text x="836" y="640" fill="#e7ecf7" font-size="13">Detective: records and surfaces it</text>
+  <text x="60" y="680" class="s">Key property: the model chooses which tool to call, but the Lambda decides whether the call is allowed, using identity the model cannot change.</text>
+  <text x="60" y="702" class="s">A prompt injection that fools the model still meets the Guardrail, the tool layer, human confirmation, IAM and the output filter.</text>
+</svg>

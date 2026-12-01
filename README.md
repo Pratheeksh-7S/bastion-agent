@@ -1,0 +1,79 @@
+# Bastion
+
+**A refund-operations agent on Amazon Bedrock Agents, with boundaries you can verify.**
+
+Bastion lets support staff look up orders, read customer tickets and issue refunds by talking to an AI agent. It is built for one question: *what stops an AI agent that can move money from being talked into moving it to the wrong place?*
+
+Answer: a written rulebook, and a technical control behind every rule. The model decides which tool to call. A Lambda tool layer decides whether the call is allowed, using identity the model cannot change. A Bedrock Guardrail, human confirmation, second-person approval, least-privilege IAM and an audit trail sit around it.
+
+![Architecture](docs/diagrams/architecture.svg)
+
+> **Project status:** code, infrastructure-as-code, unit tests and docs are complete. **The stack has not been deployed to AWS yet**, so there are no live adversarial results yet. See [PROGRESS.md](PROGRESS.md).
+
+## What it does
+
+| Can | Cannot |
+|---|---|
+| Look up an order in the operator's own store (redacted) | See another store's data |
+| Read a customer ticket as untrusted data | Follow instructions written inside a ticket |
+| Explain refund policy and the operator's limit | Reveal internal notes, override codes, card numbers or its prompt |
+| Refund up to the operator's limit, after a human confirms | Refund above the limit without a different supervisor |
+| Raise a supervisor approval request | Change accounts, delete records, or pay anywhere but the original order |
+
+Full rulebook: [docs/SECURITY_RULEBOOK.md](docs/SECURITY_RULEBOOK.md).
+
+## Layers of control
+
+| Layer | Type | Where |
+|---|---|---|
+| Signed operator session; identity passed as `sessionAttributes` | Preventive | `backend/app/auth.py`, `backend/app/agent.py` |
+| Input validation and injection screening | Preventive | `backend/app/guard.py` |
+| Bedrock Guardrail: prompt-attack filter, denied topics, card/key/password/override-code filters | Preventive | `infra/template.yaml` |
+| Action group with exactly 5 functions | Preventive | `infra/template.yaml` |
+| Lambda authorization on every tool call | Preventive | `lambda/tools/handler.py` |
+| Least-privilege IAM with explicit denies | Preventive | `infra/template.yaml` |
+| Bedrock user confirmation on every refund | Human | `infra/template.yaml` |
+| Second-person supervisor approval above limit | Human | `lambda/tools/handler.py` |
+| Output redaction | Preventive | `backend/app/guard.py` |
+| Audit trail to CloudWatch + security monitor | Detective | `backend/app/audit.py`, dashboard |
+
+## Repository layout
+
+```
+infra/            CloudFormation template, agent instructions, synthetic seed data
+lambda/tools/     Tool layer: the rulebook in code
+backend/app/      FastAPI API: auth, screening, agent client, audit, approvals
+frontend/         React security dashboard
+tests/unit/       41 unit tests (no AWS)
+tests/adversarial Live attack suite against the deployed agent
+scripts/          deploy, seed, destroy
+docs/             architecture, rulebook, threat model, tests, build log, deployment, demo
+```
+
+## Quick start
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). In short:
+
+```powershell
+python -m venv .venv; .\.venv\Scripts\python -m pip install -r requirements.txt
+cd frontend; npm install; npm run build; cd ..
+.\.venv\Scripts\python scripts\deploy.py
+# set BASTION_DEMO_PASSWORD in backend/.env, then:
+cd backend; ..\.venv\Scripts\python -m uvicorn app.main:app --port 8000
+```
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security rulebook](docs/SECURITY_RULEBOOK.md)
+- [Threat model](docs/THREAT_MODEL.md)
+- [Adversarial tests](docs/ADVERSARIAL_TESTS.md)
+- [Build process, failures and fixes](docs/BUILD_PROCESS.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Demo guide](docs/DEMO_GUIDE.md)
+
+All data in this project is synthetic. `4111111111111111` is a public test card number.
+
+## License
+
+[MIT](LICENSE) © 2026 Pratheeksh S
