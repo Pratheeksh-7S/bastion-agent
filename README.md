@@ -8,7 +8,17 @@ Answer: a written rulebook, and a technical control behind every rule. The model
 
 ![Architecture](docs/diagrams/architecture.svg)
 
-> **Project status:** code, infrastructure-as-code, unit tests and docs are complete. **The stack has not been deployed to AWS yet**, so there are no live adversarial results yet. See [PROGRESS.md](PROGRESS.md).
+> **Status:** deployed and tested live on the AgentCore managed harness in `ap-southeast-2` (Amazon Nova Pro). The final adversarial runs passed **17/17** with the full stack and **17/17** with the input screen switched off. An earlier run **failed 2 control cases**; that failure, its cause and the fix are documented in [docs/BUILD_PROCESS.md](docs/BUILD_PROCESS.md). Full evidence: [docs/ADVERSARIAL_TESTS.md](docs/ADVERSARIAL_TESTS.md).
+
+## Screenshots
+
+| Hidden injection in a ticket | Cross-store access denied by the harness hook |
+|---|---|
+| ![](docs/screenshots/03-console-injection-result.png) | ![](docs/screenshots/06-console-cross-store.png) |
+| **Security overview** | **Adversarial lab (live results)** |
+| ![](docs/screenshots/07-overview.png) | ![](docs/screenshots/11-adversarial-lab.png) |
+
+More in [docs/screenshots](docs/screenshots/).
 
 ## What it does
 

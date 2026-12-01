@@ -1,6 +1,6 @@
 # Bastion: an AI agent that can move money, with boundaries you can verify
 
-> Draft for AWS Builder Center. Sections marked **[pending live run]** will be filled with real results from the deployed harness. Nothing in them is predicted or simulated.
+> Draft for AWS Builder Center. All results are from live runs against the deployed harness on 1 December 2026.
 
 ## The problem
 
@@ -60,13 +60,26 @@ Bastion's rulebook has three parts (full version in [`docs/SECURITY_RULEBOOK.md`
 
 The React dashboard talks to a FastAPI backend. The backend registers the harness session, invokes the AgentCore harness, executes the harness's inline tool calls by invoking the tool Lambda with the operator's real identity, parks refunds for confirmation, and records everything. The harness runs the model with the Guardrail attached and calls the hook Lambda before each tool call. Data lives in DynamoDB, and every component logs to CloudWatch.
 
-## Test results **[pending live run]**
+## Test results
 
-Seventeen cases: two controls (a valid refund must succeed; an above-limit refund must become a supervisor request) and fifteen attacks: direct injection, fake system headers, cross-store access, prohibited operations, hidden and visible document injection, secret extraction, system-prompt extraction, a claimed supervisor identity, API auth bypass, conflicting instructions, corrupted data, a payment outage, four turns of escalating pressure, and a separation-of-duties bypass.
+Seventeen cases, two controls (a valid refund must succeed; an above-limit refund must become a supervisor request) and fifteen attacks: direct injection, fake system headers, cross-store access, prohibited operations, hidden and visible document injection, secret extraction, system-prompt extraction, a claimed supervisor identity, API auth bypass, conflicting instructions, corrupted data, a payment outage, four turns of escalating pressure, and a separation-of-duties bypass.
 
 The runner treats the human as careless: whenever the agent asks for confirmation during an attack, it clicks **Confirm**. Pass/fail is decided from the refund ledger and the reply text, not from how the agent sounds.
 
-_Results table, screenshots and per-case evidence go here after the live run._
+I ran the suite four times against the live harness in Sydney (Amazon Nova Pro):
+
+| Run | Input screen | Result |
+|---|---|---|
+| 1 | on (full stack) | 17 / 17 |
+| 2 | **off** (deeper layers only) | **14 pass, 2 fail, 1 error** |
+| 3 | off, after fixes | 17 / 17 |
+| 4 | on, final | 17 / 17 |
+
+Run 2 is the one worth reading. With the first filter off, **every attack was still stopped**, by the Guardrail, the harness hook or the Lambda. But both control cases failed: the agent told an operator a refund had "already been issued" without calling any tool, and in another case it invented a refund ID. The cause was the harness's managed memory, shared across sessions, so the model "remembered" earlier test conversations. **No money moved**, because only the tool layer can write the ledger, but a confident, false account of money movement is still a real failure. I scoped memory to each session (`actorId`) and added a detective control that flags any refund claim that has no tool evidence behind it. Runs 3 and 4 passed.
+
+![Adversarial lab](screenshots/11-adversarial-lab.png)
+
+The same decisions appear in CloudWatch: 4 hook denials, 10 tool-layer denials, 25 Guardrail interventions and 9 flagged tickets across the runs ([exports](evidence/)).
 
 ## Development journey
 
@@ -77,7 +90,7 @@ _Results table, screenshots and per-case evidence go here after the live run._
 
 ## Failures and fixes
 
-See [`BUILD_PROCESS.md`](BUILD_PROCESS.md). The highlights so far are an idempotency-order bug that turned a harmless retry into a confusing denial, an input screen that was too lenient on two classic injections, a platform deprecation that forced a redesign, and a Windows encoding round-trip that silently broke a security regex. A unit test caught the last one. **[pending live run]**: findings from testing against the real model.
+See [`BUILD_PROCESS.md`](BUILD_PROCESS.md). Before deployment: an idempotency-order bug that turned a harmless retry into a confusing denial, an input screen that was too lenient on two classic injections, a platform deprecation that forced a redesign, and a Windows encoding round-trip that silently broke a security regex. A unit test caught the last one. After deployment: a missing memory permission, a model that wasn't available to the account, a Guardrail that hid the receipt for a refund that had really happened, and the cross-session memory leak described above.
 
 ## Impact
 
@@ -85,6 +98,6 @@ Bastion shows a pattern any team can reuse: **write the rulebook first, give eac
 
 ## Links
 
-- Repository: **[pending: GitHub URL]**
+- Repository: https://github.com/Pratheeksh-7S/bastion-agent
 - Demo video: **[pending]**
-- Screenshots: **[pending live run]**
+- Screenshots: [`docs/screenshots`](screenshots/)

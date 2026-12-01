@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-01_
 
-**Overall: ~60%** (everything that can be done without AWS access is done)
+**Overall: ~90%** (deployed, tested live, documented; demo video and article publishing remain)
 
 ## Done
 - Repo scaffold, MIT license, `.gitignore`, `.gitattributes`, `.env.example`, `requirements.txt`.
@@ -15,19 +15,20 @@ _Last updated: 2026-12-01_
 - React security dashboard: login, overview, agent console with confirmation dialog, rulebook, security monitor, activity, adversarial lab, refund ledger. Builds and runs locally.
 - 55 unit tests (hook, tool layer, harness client loop, backend), all passing locally. None of them touch AWS.
 - Adversarial suite: 17 live cases (2 controls + 15 attacks) and a runner that judges by ledger state and reply content.
-- Docs: README, ARCHITECTURE (+ SVG diagram), SECURITY_RULEBOOK, THREAT_MODEL, ADVERSARIAL_TESTS (method only), BUILD_PROCESS, DEPLOYMENT, DEMO_GUIDE, ARTICLE_DRAFT.
+- Docs: README, ARCHITECTURE (+ SVG diagram), SECURITY_RULEBOOK, THREAT_MODEL, ADVERSARIAL_TESTS (live results), BUILD_PROCESS, DEPLOYMENT, DEMO_GUIDE, ARTICLE_DRAFT.
+- **Deployed** to AWS `ap-southeast-2` and **tested live**: 4 adversarial runs (final: 17/17 full stack, 17/17 layers-only). Failures found, fixed and re-tested.
+- 13 real screenshots (`docs/screenshots`), CloudWatch evidence exports (`docs/evidence`).
 
-## Blocked
-- **Deploy to AWS.** The AWS CLI and credentials are not set up on this laptop, and creating paid resources needs the owner's approval.
-
-## Remaining (after deploy)
-- Deploy, verify the harness, run the adversarial suite in both modes against it.
-- Fix any failures, re-test, document.
-- Real screenshots of the dashboard and CloudWatch.
-- Fill the article's results sections, final audit, GitHub push (needs the owner's approval).
+## Remaining
+- Record the demo video (script in `docs/DEMO_GUIDE.md`).
+- Publish the Builder Center article (`docs/ARTICLE_DRAFT.md`): needs the owner.
+- Optional: switch to Claude after the account's Anthropic use-case form is approved.
 
 ## Errors and fixes
 See [docs/BUILD_PROCESS.md](docs/BUILD_PROCESS.md#6-failures-and-fixes-so-far).
 
-## AWS resources created
-None yet. Nothing has been deployed.
+## AWS resources created (account 2657…, ap-southeast-2)
+- CloudFormation stack `bastion`: Guardrail `bastion-guardrail` (+ version 1), Lambdas `bastion-tools` and `bastion-hook`, DynamoDB tables `bastion-orders`, `bastion-tickets`, `bastion-refunds`, `bastion-sessions`, IAM roles `bastion-tools-role`, `bastion-hook-role`, `bastion-harness-role`, `bastion-backend-role`, log groups `/aws/lambda/bastion-tools`, `/aws/lambda/bastion-hook`, `/bastion/audit`.
+- AgentCore harness `bastion_refund_agent` (and its managed memory).
+- S3 bucket `bastion-artifacts-<account>-ap-southeast-2` (private, encrypted).
+- Remove everything with `python scripts/destroy.py --yes`.
