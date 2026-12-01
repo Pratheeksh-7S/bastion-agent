@@ -193,6 +193,17 @@ def _finish(user, session_id, s, result, prompt_text=None):
                 for c in result.tool_calls if c.function == "issue_refund" and c.status in ("REFUNDED", "PENDING_SUPERVISOR_APPROVAL")]
     if receipts and result.guardrail_action == "INTERVENED":
         safe_text += "\n\nRecorded by the tool layer before the reply was withheld: " + "; ".join(receipts)
+    # Detective check: the model must not report refund outcomes it did not get
+    # from a tool in this turn. Flag any such claim so the operator does not trust it.
+    claims_outcome = re.search(r"\b(refunded|already (been )?(issued|refunded|processed)|pending (supervisor )?approval|RF-[0-9a-f]{6,})\b",
+                               safe_text, re.I)
+    if claims_outcome and not any(c.function == "issue_refund" for c in result.tool_calls) \
+            and result.guardrail_action != "INTERVENED" and not result.confirmation:
+        audit.record("unverified_claim", operator=user["operator_id"], session_id=session_id, severity="medium",
+                     rule="C6", layer="output_filter", excerpt=safe_text[:200])
+        safe_text += ("\n\n[Bastion] Note: no refund tool ran in this turn, so any refund status above is not "
+                      "confirmed by the ledger. Check the Refund ledger.")
+        blocked_by.append("output_filter")
     data = result.to_dict()
     data["text"] = safe_text
     data["receipts"] = receipts

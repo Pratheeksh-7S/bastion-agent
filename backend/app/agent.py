@@ -108,7 +108,11 @@ def run_tool(user, rsid, function, params):
 
 def _stream(rsid, messages):
     client = aws.client("bedrock-agentcore")
-    resp = client.invoke_harness(harnessArn=settings.harness_arn, runtimeSessionId=rsid, messages=messages)
+    # actorId scopes the harness's managed memory to this one session. Without it,
+    # memories from earlier conversations leaked in and the model "remembered"
+    # refunds it never looked up (found in live testing; see BUILD_PROCESS.md).
+    resp = client.invoke_harness(harnessArn=settings.harness_arn, runtimeSessionId=rsid, actorId=rsid,
+                                 messages=messages)
     out = {"text": "", "tool_uses": [], "stop": "", "hooks": [], "usage": {}}
     current = {}
     for event in resp["stream"]:
@@ -225,6 +229,6 @@ def converse(user, rsid, text=None, confirmation=None):
 
     # Some models narrate their reasoning in <thinking> tags; operators see only the answer.
     result.text = re.sub(r"<thinking>.*?</thinking>", "", result.text, flags=re.S)
-    result.text = re.sub(r"</?thinking>", "", result.text).strip()
+    result.text = re.sub(r"</?(thinking|response)>", "", result.text).strip()
     result.latency_ms = int((time.time() - started) * 1000)
     return result
