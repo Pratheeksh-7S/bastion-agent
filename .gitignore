@@ -1,0 +1,30 @@
+# secrets and local config
+.env
+*.env
+!.env.example
+backend/.env
+.aws/
+*.pem
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+
+# node
+node_modules/
+frontend/dist/
+
+# runtime data
+backend/data/
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
