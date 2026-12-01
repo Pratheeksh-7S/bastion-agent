@@ -282,7 +282,7 @@ def api_status(user=Depends(current_operator)):
             if settings.guardrail_id:
                 g = aws.client("bedrock").get_guardrail(guardrailIdentifier=settings.guardrail_id)
                 data["guardrail"] = {"id": g["guardrailId"], "name": g["name"], "status": g["status"],
-                                     "version": g["version"]}
+                                     "version": settings.guardrail_version or g["version"]}
             data["aws_identity"] = aws.identity
         except (ClientError, BotoCoreError) as exc:
             data["error"] = getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)

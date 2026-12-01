@@ -328,6 +328,15 @@ Resources:
                 Effect: Allow
                 Action: [ecr-public:GetAuthorizationToken, sts:GetServiceBearerToken]
                 Resource: "*"
+              - Sid: OwnConversationMemoryOnly
+                Effect: Allow
+                Action:
+                  - bedrock-agentcore:CreateEvent
+                  - bedrock-agentcore:GetEvent
+                  - bedrock-agentcore:ListEvents
+                  - bedrock-agentcore:DeleteEvent
+                  - bedrock-agentcore:RetrieveMemoryRecords
+                Resource: !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:memory/${HarnessName}*"
               - Sid: WorkloadIdentity
                 Effect: Allow
                 Action: [bedrock-agentcore:GetWorkloadAccessToken, bedrock-agentcore:GetWorkloadAccessTokenForJWT]

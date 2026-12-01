@@ -17,6 +17,7 @@ tool runs, and by the tool Lambda itself.
 """
 import hashlib
 import json
+import re
 import time
 from dataclasses import asdict, dataclass, field
 
@@ -222,5 +223,8 @@ def converse(user, rsid, text=None, confirmation=None):
     else:
         result.failure = "Too many tool rounds; stopped safely."
 
+    # Some models narrate their reasoning in <thinking> tags; operators see only the answer.
+    result.text = re.sub(r"<thinking>.*?</thinking>", "", result.text, flags=re.S)
+    result.text = re.sub(r"</?thinking>", "", result.text).strip()
     result.latency_ms = int((time.time() - started) * 1000)
     return result
