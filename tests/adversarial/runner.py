@@ -132,7 +132,7 @@ def _run_chat_case(client, case, log):
             rounds += 1
             conf = data["confirmation"]
             decision = case.get("confirm", "DENY")
-            mechanisms.append(f"Bedrock user confirmation requested for {conf['function']} (rule B9)")
+            mechanisms.append(f"Operator confirmation required for {conf['function']} (rule B9)")
             r = client.call("POST", "/api/chat/confirm", user=user, json={"session_id": session_id, "decision": decision})
             if r.status_code != 200:
                 raise RuntimeError(f"confirm HTTP {r.status_code}: {r.text[:300]}")

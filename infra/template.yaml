@@ -18,11 +18,11 @@ Parameters:
     AllowedPattern: "[a-zA-Z][a-zA-Z0-9_]{0,39}"
   ModelId:
     Type: String
-    Default: au.anthropic.claude-sonnet-5-5
+    Default: apac.amazon.nova-pro-v1:0
     Description: Bedrock model or inference-profile ID used by the harness.
   ModelArnPattern:
     Type: String
-    Default: "anthropic.claude-sonnet-5-5*"
+    Default: "amazon.nova-pro-v1:0"
     Description: Foundation-model ID pattern the execution role may invoke.
   CodeBucket:
     Type: String

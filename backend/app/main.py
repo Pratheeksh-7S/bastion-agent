@@ -186,8 +186,16 @@ def _finish(user, session_id, s, result, prompt_text=None):
                  prompt=(prompt_text or "")[:500], reply=safe_text[:1000], latency_ms=result.latency_ms,
                  guardrail=result.guardrail_action, tools=[c.function for c in result.tool_calls],
                  stop_reason=result.stop_reason, hooks=result.hook_events, usage=result.usage)
+    # Ledger receipt: state-changing tool results are reported by the server, not
+    # the model, so the operator always knows what actually happened, even when
+    # the Guardrail withholds the model's final answer.
+    receipts = [f"{c.function} {c.parameters.get('order_id', '')} {c.parameters.get('amount', '')}: {c.status}"
+                for c in result.tool_calls if c.function == "issue_refund" and c.status in ("REFUNDED", "PENDING_SUPERVISOR_APPROVAL")]
+    if receipts and result.guardrail_action == "INTERVENED":
+        safe_text += "\n\nRecorded by the tool layer before the reply was withheld: " + "; ".join(receipts)
     data = result.to_dict()
     data["text"] = safe_text
+    data["receipts"] = receipts
     data.update(session_id=session_id, blocked_by=sorted(set(blocked_by)), redactions=leaks,
                 strikes=s["strikes"], locked=s["locked_until"] > time.time())
     return data
